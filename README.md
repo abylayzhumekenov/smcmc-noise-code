@@ -1,4 +1,4 @@
-# smcmc-noise
+# smcmc-noise-code
 
 Code for the numerical experiments in *Sequential Markov Chain Monte Carlo for
 Filtering of State-Space Models with Low or Degenerate Observation Noise*.
