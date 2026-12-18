@@ -37,7 +37,6 @@ Both `ex1` and `ex2` use AR(1) dynamics: `forward(x, w) = 0.6 * x + 0.5 * w` (α
 
 Core implementation is in `src/impl/` (manifold MCMC kernel, sequential MCMC, KF).
 Shared utilities are in `src/utils/`.
-Original section scripts, notebooks, and data are archived in `src/old/`.
 
 ## Python HMC reference scripts
 
