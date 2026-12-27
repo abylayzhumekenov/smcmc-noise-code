@@ -25,6 +25,7 @@ function test_short_chain(ex, niter, nprev, t)
     stepsize = config["smcmc"]["stepsize"]
 
     load_and_run(ex, () -> begin
+        Random.seed!(42)
         # Generate data using in-place functions
         y_seq = Vector{Vector{Float64}}()
         x_out = zeros(nd); work = zeros(nd); y_buf = zeros(c)
