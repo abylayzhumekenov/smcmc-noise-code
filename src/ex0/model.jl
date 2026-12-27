@@ -12,7 +12,7 @@ function log_transition!(z, zp, w1, w2, ws)
     @inbounds for i in 1:n
         w1[i] = z[i] - ALPHA * zp[i]
     end
-    w1[nd] = z[nd] - zp[nd]
+    w1[nd] = z[nd]
     lp = -0.5 / SIGMA^2 * sum(abs2, @view(w1[1:n]))
     lp += -0.5 * w1[nd]^2
     return lp

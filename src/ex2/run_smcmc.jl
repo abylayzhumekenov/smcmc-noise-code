@@ -38,10 +38,15 @@ y_obs = [y_obs_mat[:, k] for k in 1:t]
 x_init = data["x0"]
 n = length(x_init)
 
+seq_manifold_mcmc(x_init, y_obs[1:1], log_transition!, constr!, jacobian_constr!, 1, 1;
+    stepsize=stepsize, warmup=0)
+Random.seed!(seed)
+
 res = @timed seq_manifold_mcmc(x_init, y_obs, log_transition!, constr!, jacobian_constr!, niter, nprev;
-    stepsize=stepsize, warmup=n_warmup, mix_prob=mix_prob, target_rate=target_rate, stepsize_adapt_rate=stepsize_adapt_rate, store_trace_j=false)
+    stepsize=stepsize, warmup=n_warmup, mix_prob=mix_prob, target_rate=target_rate, stepsize_adapt_rate=stepsize_adapt_rate, store_trace_j=false, store_step_times=true)
 trace_seq = res.value[1]
 n_acc_seq = res.value[3]
+step_times = res.value[4]
 elapsed = res.time
 
 p_out = s(2, "")
@@ -51,6 +56,7 @@ save(joinpath(@__DIR__, "data", "smcmc$(p_out).jld2"),
     "niter", niter,
     "nprev", nprev,
     "stepsize", stepsize,
+    "step_times", step_times,
     "elapsed", elapsed)
 report_save(joinpath("data", "smcmc$(p_out).jld2"))
 

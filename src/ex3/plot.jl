@@ -36,12 +36,17 @@ res = load(f)
 trace_seq = res["trace_seq"]
 n_acc_seq = res["n_acc_seq"]
 elapsed = res["elapsed"]
+step_times = res["step_times"]
 niter = res["niter"]
 
 jnt_file = joinpath(@__DIR__, "data", p_bl != "" ? "jmcmc$(p_bl).jld2" : "jmcmc.jld2")
 jnt_data = isfile(jnt_file) ? load(jnt_file) : nothing
 
 ks_target = config["jmcmc"]["ks"]
+
+# Terminal filtering task: cumulative time to reach each observation time,
+# including warm-up at each step.
+time_s_all = cumsum(step_times)
 
 # ── SMCMC metrics ──
 ess_seq = zeros(t, n)
@@ -195,7 +200,7 @@ open(joinpath(@__DIR__, "tabs", "comparison$(p_out).tex"), "w") do io
     println(io, "\\cmidrule{1-$nc}")
 
     sf1 = Printf.Format("%.1f")
-    time_s = [elapsed / t * k for k in ks_target]
+    time_s = [time_s_all[k] for k in ks_target]
     time_j = [time_joint_k[k] for k in ks_target]
     time_h = [time_jhmc_k[k] for k in ks_target]
     println(io, "\\multirow{3}{*}{Time} & SMCMC & " * join([fmt3(v, sf1) for v in time_s], " & ") * " \\\\")
@@ -203,10 +208,10 @@ open(joinpath(@__DIR__, "tabs", "comparison$(p_out).tex"), "w") do io
     println(io, " & JHMC  & " * join([fmt3(v, sf1) for v in time_h], " & ") * " \\\\")
     println(io, "\\cmidrule{1-$nc}")
 
-    essps_s = [ess_seq[k, demo_i] * t / elapsed for k in ks_target]
-    essps_j = [ess_joint_k[k] * k / time_joint_k[k] for k in ks_target]
+    essps_s = [ess_seq[k, demo_i] / time_s_all[k] for k in ks_target]
+    essps_j = [ess_joint_k[k] / time_joint_k[k] for k in ks_target]
     essps_jh = [isnan(time_jhmc_k[k]) || isnan(ess_jhmc_k[k]) ? NaN :
-                ess_jhmc_k[k] * k / time_jhmc_k[k] for k in ks_target]
+                ess_jhmc_k[k] / time_jhmc_k[k] for k in ks_target]
     println(io, "\\multirow{3}{*}{ESS/s} & SMCMC & " * join([fmt3(v, sf0) for v in essps_s], " & ") * " \\\\")
     println(io, " & JMCMC & " * join([fmt3(v, sf0) for v in essps_j], " & ") * " \\\\")
     println(io, " & JHMC  & " * join([fmt3(v, sf0) for v in essps_jh], " & ") * " \\\\")
@@ -235,13 +240,13 @@ s_ess = [ess_seq[k, demo_i] for k in ks_plot]
 j_ess = [ess_joint_k[k] for k in ks_plot]
 h_acc = [acc_jhmc_k[k] for k in ks_plot]
 h_ess = [isnan(ess_jhmc_k[k]) || ess_jhmc_k[k] <= 0 ? NaN : ess_jhmc_k[k] for k in ks_plot]
-s_time = [elapsed / t * k for k in ks_plot]
+s_time = [time_s_all[k] for k in ks_plot]
 j_time = [time_joint_k[k] for k in ks_plot]
 h_time = [time_jhmc_k[k] for k in ks_plot]
-s_essps = [ess_seq[k, demo_i] * t / elapsed for k in ks_plot]
-j_essps = [ess_joint_k[k] * k / time_joint_k[k] for k in ks_plot]
+s_essps = [ess_seq[k, demo_i] / time_s_all[k] for k in ks_plot]
+j_essps = [ess_joint_k[k] / time_joint_k[k] for k in ks_plot]
 h_essps = [isnan(time_jhmc_k[k]) || isnan(ess_jhmc_k[k]) || ess_jhmc_k[k] <= 0 ? NaN :
-           ess_jhmc_k[k] * k / time_jhmc_k[k] for k in ks_plot]
+           ess_jhmc_k[k] / time_jhmc_k[k] for k in ks_plot]
 s_nmmu = [((μ_smcmc[demo_i,k] - x_true[demo_i,k]) / true_rms_c2)^2 for k in ks_plot]
 j_nmmu = [((μ_jmcmc[demo_i,k] - x_true[demo_i,k]) / true_rms_c2)^2 for k in ks_plot]
 h_nmmu = [k in ks_jhmc ? ((μ_jhmc[demo_i,k] - x_true[demo_i,k]) / true_rms_c2)^2 : NaN for k in ks_plot]

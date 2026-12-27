@@ -63,7 +63,7 @@ nmmu_vals = [r.nmse_mu for r in results]
 plt = plot(size=(1000, 500), layout=(2, 3), margin=5Plots.mm, bottom_margin=8Plots.mm, left_margin=10Plots.mm)
 for (sp, (lbl, vals, ysc)) in enumerate([
     ("Time (s)", time_vals, :identity),
-    ("ESS", ess_vals, :identity),
+    ("ESS", ess_vals, :log10),
     ("NMSE", nmmu_vals, :log10),
     ("Acc", acc_vals, :identity),
     ("ESS/s", essps_vals, :log10),

@@ -36,6 +36,7 @@ res = load(f)
 trace_seq = res["trace_seq"]
 n_acc_seq = res["n_acc_seq"]
 elapsed = res["elapsed"]
+step_times = res["step_times"]
 niter = res["niter"]
 
 jnt_file = joinpath(@__DIR__, "data", p_bl != "" ? "jmcmc$(p_bl).jld2" : "jmcmc.jld2")
@@ -47,6 +48,10 @@ kf_data = load(kf_file)
 σ_kf = kf_data["σ"]
 
 ks_target = config["jmcmc"]["ks"]
+
+# Terminal filtering task: cumulative time to reach each observation time,
+# including warm-up at each step.
+time_s_all = cumsum(step_times)
 
 # ── SMCMC metrics ──
 acc_seq = zeros(t, n)
@@ -117,6 +122,9 @@ diagnostics = Dict(
     "σ_kf" => σ_kf,
     "nmse_mu_smcmc" => nmse_mu_smcmc,
     "nmse_sig_smcmc" => nmse_sig_smcmc,
+    "step_times_smcmc" => step_times,
+    "time_smcmc_cumulative" => time_s_all,
+    "time_joint" => time_joint_k
 )
 if jnt_data !== nothing
     diagnostics["μ_jmcmc"] = μ_jmcmc
@@ -173,15 +181,15 @@ open(joinpath(@__DIR__, "tabs", "comparison$(p_out).tex"), "w") do io
     println(io, "\\cmidrule{1-$nc}")
 
     sf = Printf.Format("%.1f")
-    time_s = [elapsed / t * k for k in ks_target]
+    time_s = [time_s_all[k] for k in ks_target]
     time_j = [time_joint_k[k] for k in ks_target]
     println(io, "\\multirow{2}{*}{Time} & SMCMC & " * join([fmt(v, sf) for v in time_s], " & ") * " \\\\")
     println(io, " & JMCMC & " * join([fmt(v, sf) for v in time_j], " & ") * " \\\\")
     println(io, "\\cmidrule{1-$nc}")
 
     sf = Printf.Format("%.0f")
-    essps_s = [mean_ess[k] * t / elapsed for k in ks_target]
-    essps_j = [ess_joint_k[k] * k / time_joint_k[k] for k in ks_target]
+    essps_s = [mean_ess[k] / time_s_all[k] for k in ks_target]
+    essps_j = [ess_joint_k[k] / time_joint_k[k] for k in ks_target]
     println(io, "\\multirow{2}{*}{ESS/s} & SMCMC & " * join([fmt(v, sf) for v in essps_s], " & ") * " \\\\")
     println(io, " & JMCMC & " * join([fmt(v, sf) for v in essps_j], " & ") * " \\\\")
     println(io, "\\cmidrule{1-$nc}")
@@ -210,10 +218,10 @@ s_acc = [mean_acc[k] for k in ks_plot]
 j_acc = [acc_joint_k[k] for k in ks_plot]
 s_ess = [mean_ess[k] for k in ks_plot]
 j_ess = [ess_joint_k[k] for k in ks_plot]
-s_time = [elapsed / t * k for k in ks_plot]
+s_time = [time_s_all[k] for k in ks_plot]
 j_time = [time_joint_k[k] for k in ks_plot]
-s_essps = [mean_ess[k] * t / elapsed for k in ks_plot]
-j_essps = [ess_joint_k[k] * k / time_joint_k[k] for k in ks_plot]
+s_essps = [mean_ess[k] / time_s_all[k] for k in ks_plot]
+j_essps = [ess_joint_k[k] / time_joint_k[k] for k in ks_plot]
 s_nmmu = [nmse_mu_smcmc[k] for k in ks_plot]
 j_nmmu = [nmse_mu_jmcmc[k] for k in ks_plot]
 s_nmsig = [nmse_sig_smcmc[k] for k in ks_plot]
@@ -225,7 +233,7 @@ plt_metrics = plot(size=(1000, 500),
     left_margin=get(pc, "left_margin", 10)Plots.mm)
 for (sp, (lbl, sv, jv, ysc, ref)) in enumerate([
     ("Time", s_time, j_time, :identity, nothing),
-    ("ESS", s_ess, j_ess, :identity, nothing),
+    ("ESS", s_ess, j_ess, :log10, nothing),
     ("NMSE(μ)", s_nmmu, j_nmmu, :log10, nothing),
     ("Acc", s_acc, j_acc, :identity, 0.234),
     ("ESS/s", s_essps, j_essps, :log10, nothing),

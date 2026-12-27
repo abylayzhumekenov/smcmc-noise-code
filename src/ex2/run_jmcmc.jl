@@ -51,6 +51,15 @@ n_acc_joint = zeros(Int, n_jmcmc)
 stepsize_used = zeros(n_jmcmc)
 elapsed = zeros(n_jmcmc)
 
+joint_manifold_mcmc(
+    x_init, y_obs_mat, 1,
+    observe!, log_transition!, constr!, jacobian_constr!;
+    niter=1, stepsize_base=stepsize_base, n_warmup=0,
+    stepsize_init=stepsize_init, adapt_factor=adapt_factor,
+    adapt_every=adapt_every, rate_tol=rate_tol, target_rate=target_rate,
+    init_joint_state=init_sphere!)
+Random.seed!(seed)
+
 report("jmcmc", joinpath("", "data", "jmcmc$(s(2, "")).jld2"),
     ks=join(ks, ","), n=n, niter=niter, warmup=n_warmup)
 

@@ -1,4 +1,4 @@
-using Printf, JLD2
+using Printf, JLD2, TOML
 using Plots, LaTeXStrings
 default(fontfamily="Computer Modern")
 
@@ -9,10 +9,19 @@ pos_args, _overrides = parse_cli()
 s(i, d="") = length(pos_args) >= i ? pos_args[i] : d
 p_out = s(1)
 
+config = TOML.parsefile(joinpath(@__DIR__, "config.toml"))
+apply_overrides!(config, _overrides)
+t = config["data"]["t"]
+
 DIR = @__DIR__
 data = load(joinpath(@__DIR__, "data", "sweep_delta$(p_out).jld2"))
 results = data["results"]
 N = length(results)
+
+# Fixed-horizon sweep accounting: mean per-time ESS divided by mean
+# per-time wall time, equivalently sum over times of ESS / total runtime.
+essp_s = [r.smcmc_ess * t / r.smcmc_time for r in results]
+essp_p = [r.pf_ess * t / r.pf_time for r in results]
 
 deltas = [r.delta for r in results]
 
@@ -45,17 +54,15 @@ open(joinpath(@__DIR__, "tabs", "sweep_delta$(p_out).tex"), "w") do io
         join([@sprintf("%.3f", r.acc) for r in results], " & ") * " \\\\")
 
     sf = Printf.Format("%.0f")
-    println(io, "\\multirow{2}{*}{ESS} & SMCMC & " *
+    println(io, "\\multirow{2}{*}{ESS} & SMCMC (trace) & " *
         join([Printf.format(sf, r.smcmc_ess) for r in results], " & ") * " \\\\")
-    println(io, " & PF & " *
+    println(io, " & PF (weight) & " *
         join([Printf.format(sf, r.pf_ess) for r in results], " & ") * " \\\\")
 
     sf = Printf.Format("%.0f")
-    essp_s = [r.smcmc_ess / r.smcmc_time for r in results]
-    essp_p = [r.pf_ess / r.pf_time for r in results]
-    println(io, "\\multirow{2}{*}{ESS/s} & SMCMC & " *
+    println(io, "\\multirow{2}{*}{ESS/s} & SMCMC (trace) & " *
         join([Printf.format(sf, v) for v in essp_s], " & ") * " \\\\")
-    println(io, " & PF & " *
+    println(io, " & PF (weight) & " *
         join([Printf.format(sf, v) for v in essp_p], " & ") * " \\\\")
 
     sf = Printf.Format("%.5f")
@@ -79,31 +86,31 @@ println("Saved tabs/sweep_delta$(p_out).tex")
 x_vals = [Float64(round(Int, log10(r.delta))) for r in results]
 x_labels = [string(round(Int, v)) for v in x_vals]
 
-essp_smcmc = [r.smcmc_ess / r.smcmc_time for r in results]
-essp_pf   = [r.pf_ess / r.pf_time for r in results]
-
 plt = plot(size=(1000, 500), layout=(2, 3), margin=5Plots.mm, bottom_margin=8Plots.mm, left_margin=10Plots.mm)
 
 for (sp, (lbl, svals, pvals, ysc)) in enumerate([
     ("Time (s)", [r.smcmc_time for r in results],
                  [r.pf_time for r in results], :log10),
     ("ESS", [r.smcmc_ess for r in results],
-            [r.pf_ess for r in results], :identity),
+            [r.pf_ess for r in results], :log10),
     ("NMSE(μ)", [r.nmse_smcmc for r in results],
                 [r.nmse_pf for r in results], :log10),
     ("Acc", [r.acc for r in results],
             nothing, :identity),
-    ("ESS/s", essp_smcmc, essp_pf, :log10),
+    ("ESS/s", essp_s, essp_p, :log10),
     ("NMSE(σ)", [r.nmse_sig_smcmc for r in results],
                 [r.nmse_sig_pf for r in results], :log10),
 ])
+    ess_panel = sp in (2, 5)
+    s_label = ess_panel ? "SMCMC (trace ESS)" : "SMCMC"
+    p_label = ess_panel ? "PF (weight ESS)" : "PF"
     plot!(x_vals, svals, seriestype=:scatter, color=:steelblue, m=:circle,
-        label="SMCMC", subplot=sp)
+        label=s_label, subplot=sp)
     plot!(x_vals, svals, seriestype=:line, color=:steelblue,
         label="", subplot=sp)
     if pvals !== nothing
         plot!(x_vals, pvals, seriestype=:scatter, color=:coral, m=:square,
-            label="PF", subplot=sp)
+            label=p_label, subplot=sp)
         plot!(x_vals, pvals, seriestype=:line, color=:coral,
             label="", subplot=sp)
     end

@@ -12,7 +12,7 @@ end
 function seq_manifold_mcmc(x_init, y_seq, log_transition!, constr!, jacobian_constr!, niter, nprev;
     stepsize=0.1, init_last=false, index_step=1, mix_prob=0.2,
     warmup=0, target_rate=0.234, stepsize_adapt_rate=0.01,
-    store_trace_j=false, kwargs...)
+    store_trace_j=false, store_step_times=false, kwargs...)
 
     n = length(x_init)
     t = length(y_seq)
@@ -22,6 +22,7 @@ function seq_manifold_mcmc(x_init, y_seq, log_transition!, constr!, jacobian_con
 
     trace_seq = [zeros(n, niter) for _ in 1:t]
     trace_j = store_trace_j ? [zeros(Int, nprev, niter) for _ in 1:t] : nothing
+    step_times = store_step_times ? zeros(Float64, t) : Float64[]
     n_acc_seq = zeros(Int, t)
 
     targets_old = Vector{Float64}(undef, nprev)
@@ -36,6 +37,7 @@ function seq_manifold_mcmc(x_init, y_seq, log_transition!, constr!, jacobian_con
     pw = ProposeWorkspace(n, c, constr!, jacobian_constr!; kwargs...)
 
     for k in 1:t
+        t_step_start = store_step_times ? time_ns() : UInt64(0)
         step_k = stepsize isa AbstractVector ? stepsize[k] : stepsize
         copyto!(pw.proj.y, y_seq[k])
 
@@ -46,7 +48,9 @@ function seq_manifold_mcmc(x_init, y_seq, log_transition!, constr!, jacobian_con
         else
             x = vec(mean(trace_seq[k-1], dims=2))
         end
-        project_onto_manifold!(x, constr!, jacobian_constr!, y_seq[k])
+        if !project_onto_manifold!(x, constr!, jacobian_constr!, y_seq[k])
+            error("seq_manifold_mcmc: initial projection onto M_$k failed")
+        end
         j = rand(1:niter, nprev)
 
         linear_constraint!(pw, x)
@@ -135,7 +139,13 @@ function seq_manifold_mcmc(x_init, y_seq, log_transition!, constr!, jacobian_con
         end
 
         prev_trace = trace_seq[k]
+        if store_step_times
+            step_times[k] = (time_ns() - t_step_start) / 1e9
+        end
     end
 
+    if store_step_times
+        return trace_seq, trace_j, n_acc_seq, step_times
+    end
     return trace_seq, trace_j, n_acc_seq
 end

@@ -9,6 +9,7 @@ function joint_manifold_mcmc(x_init, y_obs_mat, k,
     target_rate=0.234,
     kwargs...)
 
+    t_start = time_ns()
     n = length(x_init)
     c = length(y_obs_mat[:, 1])
     n_j = n * k
@@ -56,7 +57,9 @@ function joint_manifold_mcmc(x_init, y_obs_mat, k,
         init_joint_state(x_j, n, k, [y_obs_mat[:, j] for j in 1:k])
     end
     x_j .+= randn(n * k) * 1e-6
-    project_onto_manifold!(x_j, constr_joint!, jacobian_constr_joint!, y_j; kwargs...)
+    if !project_onto_manifold!(x_j, constr_joint!, jacobian_constr_joint!, y_j; kwargs...)
+        error("joint_manifold_mcmc: initial projection onto product manifold failed for k=$k")
+    end
 
     pw = ProposeWorkspace(n_j, c_j, constr_joint!, jacobian_constr_joint!; kwargs...)
     copyto!(pw.proj.y, y_j)
@@ -96,7 +99,6 @@ function joint_manifold_mcmc(x_init, y_obs_mat, k,
 
     trace = zeros(n * k, niter)
     n_acc = 0
-    t0 = time()
     for i in 1:niter
         success, log_g_ratio, log_q_ratio =
             propose_manifold!(y_buf, x_buf, ss, pw)
@@ -112,7 +114,7 @@ function joint_manifold_mcmc(x_init, y_obs_mat, k,
 
         copyto!(view(trace, :, i), x_buf)
     end
-    elapsed = time() - t0
+    elapsed = (time_ns() - t_start) / 1e9
 
     return trace, n_acc, ss, elapsed
 end

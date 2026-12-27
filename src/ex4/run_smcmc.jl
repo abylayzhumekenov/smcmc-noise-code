@@ -54,15 +54,18 @@ jacobian_wrap!(J, v) = mul!(J, H_mat, P)
 
 x_init_v = Pinv * x_init
 
+seq_manifold_mcmc(x_init_v, y_seq[1:1], lt, constr_wrap!, jacobian_wrap!, 1, 1;
+    stepsize=stepsize, warmup=0)
+Random.seed!(seed)
+
 res = @timed seq_manifold_mcmc(x_init_v, y_seq, lt, constr_wrap!, jacobian_wrap!,
-    niter, nprev; stepsize=stepsize, warmup=n_warmup, mix_prob=mix_prob, target_rate=target_rate, stepsize_adapt_rate=stepsize_adapt_rate, store_trace_j=false)
+    niter, nprev; stepsize=stepsize, warmup=n_warmup, mix_prob=mix_prob, target_rate=target_rate, stepsize_adapt_rate=stepsize_adapt_rate, store_trace_j=false, store_step_times=true)
 trace_seq = res.value[1]
 n_acc_seq = res.value[3]
+step_times = res.value[4]
 elapsed = res.time
 
-for k in 1:t
-    mul!(trace_seq[k], P, trace_seq[k])
-end
+mul_left_safe!(trace_seq, P)
 
 p_out = s(2, "")
 save(joinpath(@__DIR__, "data", "smcmc$(p_out).jld2"),
@@ -71,6 +74,7 @@ save(joinpath(@__DIR__, "data", "smcmc$(p_out).jld2"),
     "niter", niter,
     "nprev", nprev,
     "stepsize", stepsize,
+    "step_times", step_times,
     "elapsed", elapsed)
 report_save(joinpath("data", "smcmc$(p_out).jld2"))
 
