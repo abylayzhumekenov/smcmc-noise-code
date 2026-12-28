@@ -67,8 +67,12 @@ function test_short_chain(ex, niter, nprev, t)
                 end
                 @test n_acc_seq[k] ≤ niter
                 @test all(isfinite, trace_seq[k])
-                if mean(n_acc_seq) > 0
-                    @test compute_ess_geyer(trace_seq[k]) > 0
+                ess_diag = compute_ess_matrix_diagnostic(trace_seq[k])
+                if n_acc_seq[k] > 0
+                    @test ess_diag.valid
+                    @test ess_diag.ess > 0
+                else
+                    @test !ess_diag.valid
                 end
             end
         end

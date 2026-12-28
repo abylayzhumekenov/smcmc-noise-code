@@ -22,6 +22,17 @@ ks = [1, 5, 10, 15, 20, 25, 30]
 adapt_every = 50
 target_rate = 0.234
 
+[shmc]
+niter = 10000
+nprev = 50
+warmup = 500
+stepsize = 0.35
+n_leapfrog = 10
+target_accept = 0.8
+mix_prob = 0.2
+adapt_rate = 0.05
+seed = 42
+
 [plot]
 plot_k = [5, 10, 15, 20, 25, 30]
 demo_i = 2

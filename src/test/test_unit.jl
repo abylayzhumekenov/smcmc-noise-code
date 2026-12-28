@@ -175,9 +175,12 @@ ellipsoid_constr(x, y) = (ellipsoid_constr!(zeros(1), x, y); x[1]^2 + x[2]^2 / 4
 end
 
 @testset "Unit: Geyer initial positive sequence ESS" begin
-    @test compute_ess_geyer([1.0]) == 1.0
-    @test compute_ess_geyer(ones(20)) == 20.0
-    @test compute_ess_geyer([1.0, -1.0, 1.0, -1.0, 1.0, -1.0]) == 6.0
+    @test isnan(compute_ess_geyer([1.0]))
+    @test ess_diagnostic([1.0]).reason == :too_short
+    @test isnan(compute_ess_geyer(ones(20)))
+    @test ess_diagnostic(ones(20)).reason == :constant
+    alt = [1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
+    @test !ess_diagnostic(alt).valid
 
     Random.seed!(42)
     samples = randn(2000)
@@ -190,9 +193,31 @@ end
     for i in 2:length(ar)
         ar[i] = 0.8 * ar[i-1] + randn()
     end
-    ess_ar = compute_ess_geyer(ar)
-    @test isfinite(ess_ar)
-    @test 0 < ess_ar < length(ar)
+    d_ar = ess_diagnostic(ar)
+    @test d_ar.valid
+    @test isfinite(d_ar.ess)
+    @test 0 < d_ar.ess < length(ar)
+
+    # Long-memory trace: truncation must be able to extend beyond
+    # StatsBase's default ~10 log10(N) lag window.
+    ar_long = zeros(4000)
+    Random.seed!(43)
+    for i in 2:length(ar_long)
+        ar_long[i] = 0.99 * ar_long[i-1] + randn()
+    end
+    d_long = ess_diagnostic(ar_long)
+    @test d_long.valid
+    @test d_long.truncated_at > round(Int, 10 * log10(length(ar_long)))
+    @test d_long.ess < length(ar_long) / 50
+
+    # Matrix input: rows are coordinates; constant/fixed coordinates are
+    # excluded from the component average.
+    M = vcat(ones(1, 500), randn(2, 500))
+    dM = compute_ess_matrix_diagnostic(M)
+    @test dM.valid
+    @test dM.n_fixed == 1
+    @test dM.ess ≈ mean(compute_ess_geyer(M[i, :]) for i in 2:3)
+    @test isnan(compute_ess_geyer(ones(2, 100)))
 end
 
 @testset "Unit: proposal" begin
